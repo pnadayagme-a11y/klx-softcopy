@@ -80,7 +80,8 @@
     { key: 'noframe', label: 'No Frame', match: n => /photo-\d+/.test(n), what: 'photo' },
     { key: 'video', label: 'Video in Frame', match: n => /^6-video\./.test(n), what: 'video' },
     { key: 'gif', label: 'GIF', match: n => /^4-gif\./.test(n), what: 'GIF' },
-    { key: 'boom', label: 'Boomerang', match: n => /^5-boomerang\./.test(n), what: 'boomerang' }
+    { key: 'boom', label: 'Boomerang', match: n => /^5-boomerang\./.test(n), what: 'boomerang' },
+    { key: 'msg', label: 'Video Message', match: n => /^7-message\./.test(n), what: 'video message' }
   ];
   const pickLabel = n => /strip-color/.test(n) ? 'Color' : /strip-bw/.test(n) ? 'Black & white' : (n.match(/photo-(\d+)/) ? 'Photo ' + n.match(/photo-(\d+)/)[1] : n);
   const cache = {};
@@ -108,7 +109,7 @@
     const until = expires ? new Date(expires) : null;
     const days = until ? Math.max(0, Math.ceil((until - Date.now()) / 86400000)) : 30;
     const dateTxt = until ? until.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '';
-    const saveTxt = t.what === 'video' ? 'Save Video' : t.what === 'photo' ? 'Save to Photos' : 'Save ' + t.label;
+    const saveTxt = t.what === 'video' ? 'Save Video' : t.what === 'video message' ? 'Download Video Message' : t.what === 'photo' ? 'Save to Photos' : 'Save ' + t.label;
     app.innerHTML = `
       <div class="tabs">${tabs.map(x => `<button class="tab${x.key === tab ? ' on' : ''}" data-t="${x.key}">${x.label}</button>`).join('')}</div>
       <div class="stage">
@@ -180,8 +181,10 @@
         }
       }
     } catch (e) {}
-    if (!files.length && !tries) waiting();
-    if ((!files.length || files.length < expected) && ++tries <= 360) setTimeout(load, files.length ? 5000 : 10000);
+    if (!files.length && !tries++) waiting();
+    // keep checking: quickly while files are still coming, then slowly for 15 minutes in case a video message is added
+    const startedAt = load.t0 || (load.t0 = Date.now());
+    if (Date.now() - startedAt < 15 * 60000) setTimeout(load, !files.length ? 10000 : files.length < expected ? 5000 : 20000);
   }
   load();
 })();

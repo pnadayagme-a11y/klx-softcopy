@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<title>Here's your photo!</title>
+<style>
+  :root { --bg: #121212; --card: #1d1d1d; --line: #2c2c2c; --text: #f4f1ec; --muted: #a8a39b; --peach: #f6dcc6; --ink: #121212; --warn: #3a2a1c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, Roboto, sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; }
+  header { text-align: center; margin: 6px 0 14px; }
+  .logo { font: 700 30px/1 ui-monospace, "Courier New", monospace; letter-spacing: .3em; margin-left: .3em; }
+  h1 { font-size: 22px; margin: 10px 0 2px; }
+  .by { color: var(--muted); font-size: 13px; margin: 0; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: var(--card); border-radius: 999px; padding: 5px; margin: 0 0 14px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1 0 auto; border: 0; background: transparent; color: var(--muted); font: 600 13px system-ui, sans-serif; padding: 9px 12px; border-radius: 999px; white-space: nowrap; }
+  .tab.on { background: var(--peach); color: var(--ink); }
+  .stage { background: var(--card); border-radius: 18px; padding: 12px; min-height: 260px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .stage img, .stage video { display: block; max-width: 100%; max-height: 70vh; border-radius: 8px; background: #2a2a2a; }
+  .pick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .pick button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .pick button.on { border-color: var(--peach); color: var(--peach); }
+  .note { display: flex; gap: 10px; background: var(--warn); border: 1px solid #5a412b; border-radius: 12px; padding: 11px 12px; font-size: 13px; color: #ecd9c6; margin: 14px 0; }
+  .note b { color: #fff; }
+  .save { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font: 700 16px system-ui, sans-serif; background: var(--peach); color: var(--ink); margin: 0 0 10px; }
+  .full { display: block; width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 13px; font: 600 15px system-ui, sans-serif; background: transparent; color: var(--text); margin: 0 0 6px; }
+  .save:disabled, .full:disabled { opacity: .5; }
+  .hint { color: var(--muted); font-size: 12.5px; text-align: center; margin: 4px 0 18px; }
+  .mail { background: var(--card); border-radius: 16px; padding: 14px; }
+  .mail b { display: block; margin-bottom: 2px; }
+  .mail small { color: var(--muted); }
+  .mail form { display: flex; gap: 8px; margin-top: 10px; }
+  .mail input { flex: 1; min-width: 0; background: #111; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font-size: 15px; }
+  .mail button { border: 0; border-radius: 10px; padding: 0 16px; font-weight: 700; background: var(--text); color: var(--ink); }
+  .mail p { margin: 8px 0 0; font-size: 13px; color: var(--peach); }
+  .wait { text-align: center; padding: 24px 6px; }
+  .wait .icon { font-size: 34px; }
+  .wait h2 { font-size: 19px; margin: 8px 0 6px; }
+  .wait p { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+  .spin { width: 30px; height: 30px; border: 3px solid #444; border-top-color: var(--peach); border-radius: 50%; margin: 14px auto 0; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" id="brand">KLX</div>
+    <h1>Here's your photo! 📸</h1>
+    <p class="by" id="by">KLX Receipt Photobooth</p>
+  </header>
+  <div id="app"><div class="wait"><div class="spin"></div><p style="margin-top:12px">Loading your photos…</p></div></div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const s = q.get('s') || '', b = q.get('b') || '';
+  const $ = id => document.getElementById(id);
+  const app = $('app');
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (q.get('n')) { $('brand').textContent = q.get('n').slice(0, 12); $('by').textContent = q.get('n').slice(0, 30); }
+  if (q.get('h')) $('foot').textContent = q.get('h').slice(0, 30);
+  const okId = v => /^[\w-]{6,120}$/.test(v);
+  if (!okId(s) || !okId(b)) { app.innerHTML = '<div class="wait"><h2>This link looks incomplete</h2><p>Please scan the QR code again.</p></div>'; return; }
+
+  // The booth's Google Apps Script. fetch() sends no Google cookies to another site, so this works
+  // for phones signed in to several Google accounts (where the script's own page fails).
+  const api = `https://script.google.com/macros/s/${b}/exec`;
+  const getJson = async params => (await fetch(`${api}?${new URLSearchParams(params)}`, { credentials: 'omit' })).json();
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  // Tabs, built from whichever files the booth sent
+  const TABS = [
+    { key: 'frame', label: 'With Frame', match: n => /strip-(color|bw)/.test(n), what: 'photo' },
+    { key: 'noframe', label: 'No Frame', match: n => /photo-\d+/.test(n), what: 'photo' },
+    { key: 'video', label: 'Video in Frame', match: n => /^6-video\./.test(n), what: 'video' },
+    { key: 'gif', label: 'GIF', match: n => /^4-gif\./.test(n), what: 'GIF' },
+    { key: 'boom', label: 'Boomerang', match: n => /^5-boomerang\./.test(n), what: 'boomerang' }
+  ];
+  const pickLabel = n => /strip-color/.test(n) ? 'Color' : /strip-bw/.test(n) ? 'Black & white' : (n.match(/photo-(\d+)/) ? 'Photo ' + n.match(/photo-(\d+)/)[1] : n);
+  const cache = {};
+  let files = [], expires = '', tab = 'frame', pick = {}, shown = 0;
+
+  async function fileOf(f) {
+    if (cache[f.id]) return cache[f.id];
+    const j = await getJson({ s, f: f.id });
+    if (!j.ok) throw new Error(j.error || 'Could not load');
+    const bin = atob(j.data), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const file = new File([u], j.name, { type: j.mime || 'application/octet-stream' });
+    return (cache[f.id] = { file, url: URL.createObjectURL(file) });
+  }
+  const current = () => {
+    const t = TABS.find(x => x.key === tab), list = files.filter(f => t.match(f.name));
+    return list.find(f => f.id === pick[tab]) || list[0];
+  };
+
+  function render() {
+    const typed = $('to') ? $('to').value : ''; // keep a half-typed email when new files arrive
+    const tabs = TABS.filter(t => files.some(f => t.match(f.name)));
+    if (!tabs.find(t => t.key === tab)) tab = tabs[0].key;
+    const t = TABS.find(x => x.key === tab), list = files.filter(f => t.match(f.name)), cur = current();
+    const until = expires ? new Date(expires) : null;
+    const days = until ? Math.max(0, Math.ceil((until - Date.now()) / 86400000)) : 30;
+    const dateTxt = until ? until.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    const saveTxt = t.what === 'video' ? 'Save Video' : t.what === 'photo' ? 'Save to Photos' : 'Save ' + t.label;
+    app.innerHTML = `
+      <div class="tabs">${tabs.map(x => `<button class="tab${x.key === tab ? ' on' : ''}" data-t="${x.key}">${x.label}</button>`).join('')}</div>
+      <div class="stage">
+        ${list.length > 1 ? `<div class="pick">${list.map(f => `<button data-f="${esc(f.id)}" class="${f.id === cur.id ? 'on' : ''}">${esc(pickLabel(f.name))}</button>`).join('')}</div>` : ''}
+        <div id="media"><div class="spin"></div></div>
+      </div>
+      <div class="note"><span>⏳</span><span><b>Save it now.</b> This ${t.what} is available${dateTxt ? ` until <b>${esc(dateTxt)}</b> (${days} day${days === 1 ? '' : 's'} left)` : ' for 30 days'}. After that it is deleted and this link stops working.</span></div>
+      <button class="save" id="save">⬇ ${saveTxt}</button>
+      <button class="full" id="full">🔍 Open Full Size</button>
+      <p class="hint">${isIOS ? 'On iPhone: tap Save, then Save Image or Save Video. Or tap Open Full Size, press and hold the photo, and tap Save to Photos.' : 'Tap Save to keep it, or press and hold the picture and tap Download.'}</p>
+      <div class="mail"><b>✉ Email me my photos</b><small>We'll send them to your inbox so you can keep them.</small>
+        <form id="mail"><input type="email" id="to" placeholder="you@example.com" required autocomplete="email"><button>Send</button></form><p id="mailmsg"></p></div>`;
+    app.querySelectorAll('.tab').forEach(x => x.onclick = () => { tab = x.dataset.t; render(); });
+    app.querySelectorAll('.pick button').forEach(x => x.onclick = () => { pick[tab] = x.dataset.f; render(); });
+    $('save').onclick = () => save(cur, $('save'));
+    $('full').onclick = async () => { const w = window.open('', '_blank'); try { const f = await fileOf(cur); if (w) w.location = f.url; else location.href = f.url; } catch (e) { if (w) w.close(); } };
+    $('mail').onsubmit = sendMail; $('to').value = typed;
+    showMedia(cur);
+  }
+  async function showMedia(f) {
+    const box = $('media');
+    try {
+      const { file, url } = await fileOf(f);
+      if (current() !== f || !$('media')) return; // tab changed meanwhile
+      box.innerHTML = file.type.startsWith('video/')
+        ? `<video src="${url}" autoplay loop muted playsinline controls></video>`
+        : `<img src="${url}" alt="">`;
+    } catch (e) { box.innerHTML = '<p class="hint">Could not load this one. Pull down to refresh.</p>'; }
+  }
+  async function save(f, btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      const { file, url } = await fileOf(f);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      } else {
+        const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      }
+    } catch (e) { alert('Sorry, that did not work. Tap Open Full Size, then press and hold to save.'); }
+    btn.disabled = false; btn.textContent = old;
+  }
+  async function sendMail(e) {
+    e.preventDefault();
+    const to = $('to').value.trim(), msg = $('mailmsg'), btn = e.target.querySelector('button');
+    btn.disabled = true; msg.textContent = 'Sending…';
+    try {
+      const r = await fetch(api, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'email', s, to }) });
+      const j = await r.json();
+      msg.textContent = j.ok ? `Sent! Check ${to} (and your spam folder).` : (j.error || 'Could not send. Try again later.');
+    } catch (err) { msg.textContent = 'Could not send. Check your connection and try again.'; }
+    btn.disabled = false;
+  }
+  function waiting() {
+    app.innerHTML = `<div class="wait"><div class="icon">📸</div><h2>Your photo is on its way!</h2>
+      <p>The booth is still sending your photos. If it was offline when you printed, they will appear here as soon as it reconnects.</p>
+      <p>Keep this page open or scan the QR again later. It checks by itself every 10 seconds.</p><div class="spin"></div></div>`;
+  }
+
+  const expected = Math.max(0, Math.min(30, +q.get('c') || 0)); // how many files the booth is sending
+  let tries = 0;
+  async function load() {
+    try {
+      const j = await getJson({ s, list: 1 });
+      if (j.ok) {
+        expires = j.expires || expires;
+        if (j.files && j.files.length) {
+          files = j.files;
+          if (files.length !== shown) { shown = files.length; render(); }
+        }
+      }
+    } catch (e) {}
+    if (!files.length && !tries) waiting();
+    if ((!files.length || files.length < expected) && ++tries <= 360) setTimeout(load, files.length ? 5000 : 10000);
+  }
+  load();
+})();
+</script>
+</body>
+</html>

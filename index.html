@@ -38,6 +38,10 @@
   .mail button { border: 0; border-radius: 10px; padding: 0 16px; font-weight: 700; background: var(--text); color: var(--ink); }
   .mail p { margin: 8px 0 0; font-size: 13px; color: var(--peach); }
   .wait { text-align: center; padding: 24px 6px; }
+  .more { display: flex; gap: 10px; align-items: flex-start; background: #1f2a22; border: 1px solid #2f5a3a; border-radius: 12px; padding: 11px 12px; font-size: 13px; color: #cfe8d6; margin: 12px 0 0; }
+  .more b { color: #fff; }
+  .more .dot { flex: none; width: 9px; height: 9px; margin-top: 4px; border-radius: 50%; background: #5bd17a; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
   .wait .icon { font-size: 34px; }
   .wait h2 { font-size: 19px; margin: 8px 0 6px; }
   .wait p { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
@@ -112,6 +116,7 @@
     const saveTxt = t.what === 'video' ? 'Save Video' : t.what === 'video message' ? 'Download Video Message' : t.what === 'photo' ? 'Save to Photos' : 'Save ' + t.label;
     app.innerHTML = `
       <div class="tabs">${tabs.map(x => `<button class="tab${x.key === tab ? ' on' : ''}" data-t="${x.key}">${x.label}</button>`).join('')}</div>
+      ${files.length < expected ? `<div class="more"><span class="dot"></span><span><b>More on the way.</b> ${expected - files.length} more file${expected - files.length > 1 ? 's' : ''} (like your GIF, Boomerang or video) ${expected - files.length > 1 ? 'are' : 'is'} still uploading from the booth. ${expected - files.length > 1 ? 'They show' : 'It shows'} up here by themselves, or scan the QR again later.</span></div>` : ''}
       <div class="stage">
         ${list.length > 1 ? `<div class="pick">${list.map(f => `<button data-f="${esc(f.id)}" class="${f.id === cur.id ? 'on' : ''}">${esc(pickLabel(f.name))}</button>`).join('')}</div>` : ''}
         <div id="media"><div class="spin"></div></div>

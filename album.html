@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121212">
+<title>Event album</title>
+<style>
+  :root { --bg: #121212; --card: #1d1d1d; --line: #2c2c2c; --text: #f4f1ec; --muted: #a8a39b; --peach: #f6dcc6; --ink: #121212; --warn: #3a2a1c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, Roboto, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 18px 14px 40px; }
+  header { text-align: center; margin: 6px 0 14px; }
+  .logo { font: 700 30px/1 ui-monospace, "Courier New", monospace; letter-spacing: .3em; margin-left: .3em; }
+  h1 { font-size: 22px; margin: 10px 0 2px; }
+  .by { color: var(--muted); font-size: 13px; margin: 0; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: var(--card); border-radius: 999px; padding: 5px; margin: 0 0 12px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1 0 auto; border: 0; background: transparent; color: var(--muted); font: 600 13px system-ui, sans-serif; padding: 9px 12px; border-radius: 999px; white-space: nowrap; }
+  .tab.on { background: var(--peach); color: var(--ink); }
+  .bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+  .bar small { color: var(--muted); }
+  .dl { border: 0; border-radius: 12px; padding: 11px 14px; font: 700 14px system-ui, sans-serif; background: var(--peach); color: var(--ink); white-space: nowrap; }
+  .dl:disabled { opacity: .6; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cell { position: relative; border: 0; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; aspect-ratio: 3 / 4; }
+  .cell img { width: 100%; height: 100%; object-fit: cover; display: block; background: #2a2a2a; }
+  .cell .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; text-shadow: 0 2px 10px #000; pointer-events: none; }
+  .cell .t { position: absolute; left: 6px; bottom: 6px; background: #000a; color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+  .note { display: flex; gap: 10px; background: var(--warn); border: 1px solid #5a412b; border-radius: 12px; padding: 11px 12px; font-size: 13px; color: #ecd9c6; margin: 0 0 14px; }
+  .note b { color: #fff; }
+  .wait { text-align: center; padding: 30px 6px; }
+  .wait p { color: var(--muted); }
+  .spin { width: 30px; height: 30px; border: 3px solid #444; border-top-color: var(--peach); border-radius: 50%; margin: 14px auto 0; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  /* viewer */
+  .view { position: fixed; inset: 0; background: #000e; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; z-index: 5; }
+  .view.on { display: flex; }
+  .view .media { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+  .view img, .view video { max-width: 100%; max-height: 100%; border-radius: 8px; }
+  .view .row { display: flex; gap: 8px; width: min(100%, 520px); }
+  .view .row button { flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 13px 8px; font: 700 15px system-ui, sans-serif; }
+  .view .row .save { background: var(--peach); color: var(--ink); border: 0; }
+  .view .cap { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" id="brand">KLX</div>
+    <h1 id="title">Event album 📸</h1>
+    <p class="by" id="by">Every photo from your event</p>
+  </header>
+  <div id="app"><div class="wait"><div class="spin"></div><p>Loading your album…</p></div></div>
+  <p class="foot" id="foot"></p>
+</div>
+<div class="view" id="view">
+  <div class="media" id="vmedia"></div>
+  <div class="cap" id="vcap"></div>
+  <div class="row"><button id="vprev" aria-label="Previous">‹</button><button class="save" id="vsave">⬇ Save</button><button id="vnext" aria-label="Next">›</button></div>
+  <div class="row"><button id="vclose">Close</button></div>
+</div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const a = q.get('a') || '', b = q.get('b') || '';
+  const $ = id => document.getElementById(id);
+  const app = $('app');
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  if (q.get('n')) $('brand').textContent = q.get('n').slice(0, 12);
+  if (!/^[a-z0-9]{10,20}$/.test(a) || !/^[\w-]{6,120}$/.test(b)) { app.innerHTML = '<div class="wait"><h2>This link looks incomplete</h2><p>Please check the link or message us.</p></div>'; return; }
+
+  // The booth's Google Apps Script (fetch sends no Google cookies, so phones with several accounts work too)
+  const api = `https://script.google.com/macros/s/${b}/exec`;
+  const getJson = async params => (await fetch(`${api}?${new URLSearchParams(params)}`, { credentials: 'omit' })).json();
+
+  const TABS = [
+    { key: 'photo', label: 'Photos', pick: fs => fs.find(f => /^1-strip-color\./.test(f.name)) || fs.find(f => /strip-bw/.test(f.name)) },
+    { key: 'gif', label: 'GIFs', pick: fs => fs.find(f => /^4-gif\./.test(f.name)) },
+    { key: 'boom', label: 'Boomerangs', pick: fs => fs.find(f => /^5-boomerang\./.test(f.name)) },
+    { key: 'video', label: 'Videos', pick: fs => fs.find(f => /^6-video\./.test(f.name)), video: true },
+    { key: 'msg', label: 'Video Greetings', pick: fs => fs.find(f => /^7-message\./.test(f.name)), video: true }
+  ];
+  let data = null, tab = 'photo', items = [], vi = 0;
+  const cache = {};
+  const timeOf = s => { const m = s.match(/^\d{8}-(\d\d)(\d\d)/); if (!m) return ''; let h = +m[1]; const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return `${h}:${m[2]} ${ap}`; };
+
+  async function fileOf(f) {
+    if (cache[f.id]) return cache[f.id];
+    const j = await getJson({ a, f: f.id });
+    if (!j.ok) throw new Error(j.error || 'Could not load');
+    const bin = atob(j.data), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const file = new File([u], j.name, { type: j.mime || 'application/octet-stream' });
+    return (cache[f.id] = { file, url: URL.createObjectURL(file) });
+  }
+
+  function render() {
+    const tabs = TABS.filter(t => data.sessions.some(x => t.pick(x.files)));
+    if (!tabs.find(t => t.key === tab)) tab = tabs.length ? tabs[0].key : 'photo';
+    const t = TABS.find(x => x.key === tab);
+    items = data.sessions.map(x => ({ s: x.s, f: t.pick(x.files) })).filter(x => x.f);
+    const until = data.expires ? new Date(data.expires) : null;
+    const dateTxt = until ? until.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    app.innerHTML = `
+      <div class="tabs">${tabs.map(x => `<button class="tab${x.key === tab ? ' on' : ''}" data-t="${x.key}">${x.label}</button>`).join('')}</div>
+      ${dateTxt ? `<div class="note"><span>⏳</span><span><b>Save your favorites.</b> This album is available until <b>${esc(dateTxt)}</b>. After that the files are deleted.</span></div>` : ''}
+      <div class="bar"><small>${items.length} ${esc(t.label.toLowerCase())}</small><button class="dl" id="dl">⬇ Download all</button></div>
+      <div class="grid">${items.map((x, i) => `<button class="cell" data-i="${i}"><img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.f.id)}&sz=w500">${t.video ? '<span class="play">▶</span>' : ''}<span class="t">${esc(timeOf(x.s))}</span></button>`).join('')}</div>`;
+    app.querySelectorAll('.tab').forEach(x => x.onclick = () => { tab = x.dataset.t; render(); });
+    app.querySelectorAll('.cell').forEach(c => {
+      c.onclick = () => openView(+c.dataset.i);
+      const img = c.querySelector('img');
+      img.onerror = async () => { // no Drive thumbnail (yet): load the file itself for photos and GIFs
+        img.onerror = null;
+        if (t.video) { img.removeAttribute('src'); return; }
+        try { img.src = (await fileOf(items[+c.dataset.i].f)).url; } catch (e) {}
+      };
+    });
+    $('dl').onclick = downloadAll;
+  }
+
+  async function openView(i) {
+    vi = (i + items.length) % items.length;
+    const x = items[vi], box = $('vmedia');
+    $('view').classList.add('on');
+    $('vcap').textContent = `${vi + 1} of ${items.length}${timeOf(x.s) ? ' · ' + timeOf(x.s) : ''}`;
+    box.innerHTML = '<div class="spin"></div>';
+    try {
+      const { file, url } = await fileOf(x.f);
+      if (items[vi] !== x) return;
+      box.innerHTML = file.type.startsWith('video/') ? `<video src="${url}" autoplay loop playsinline controls></video>` : `<img src="${url}" alt="">`;
+    } catch (e) { box.innerHTML = '<p class="cap">Could not load this one. Try again.</p>'; }
+  }
+  $('vprev').onclick = () => openView(vi - 1);
+  $('vnext').onclick = () => openView(vi + 1);
+  $('vclose').onclick = () => { $('view').classList.remove('on'); $('vmedia').innerHTML = ''; };
+  $('vsave').onclick = async () => {
+    const btn = $('vsave'), old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      const { file, url } = await fileOf(items[vi].f);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      } else { const l = document.createElement('a'); l.href = url; l.download = file.name; document.body.appendChild(l); l.click(); l.remove(); }
+    } catch (e) { alert('Sorry, that did not work. Press and hold the picture to save it.'); }
+    btn.disabled = false; btn.textContent = old;
+  };
+
+  // Download all: one ZIP of everything in this tab, named by time
+  async function downloadAll() {
+    const btn = $('dl'), list = items.slice();
+    if (!list.length) return;
+    btn.disabled = true;
+    try {
+      if (!window.JSZip) {
+        btn.textContent = 'Getting ready…';
+        await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      }
+      const zip = new JSZip(), used = {};
+      for (let i = 0; i < list.length; i++) {
+        btn.textContent = `Downloading ${i + 1} of ${list.length}…`;
+        try {
+          const { file } = await fileOf(list[i].f);
+          const ext = file.name.slice(file.name.lastIndexOf('.'));
+          let base = (timeOf(list[i].s) || 'photo').replace(/[: ]/g, '') + ' ' + list[i].s.slice(-4);
+          if (used[base]) base += ' ' + i; used[base] = 1;
+          zip.file(base + ext, file);
+        } catch (e) {}
+      }
+      btn.textContent = 'Making the ZIP…';
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const t = TABS.find(x => x.key === tab), name = `${(data.ev || 'Event album').replace(/[\\/:*?"<>|]/g, '')} ${t.label}.zip`;
+      const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; document.body.appendChild(l); l.click(); l.remove();
+    } catch (e) { alert('Sorry, the download did not finish. Check your connection and try again.'); }
+    btn.disabled = false; btn.textContent = '⬇ Download all';
+  }
+
+  (async () => {
+    try {
+      const j = await getJson({ a, list: 1 });
+      if (!j.ok) throw new Error(j.error || 'Not found');
+      data = j;
+      const ev = String(j.ev || '').replace(/^\d{4}-\d\d-\d\d\s*/, '');
+      const dm = String(j.ev || '').match(/^(\d{4})-(\d\d)-(\d\d)/);
+      $('title').textContent = (ev || 'Event album') + ' 📸';
+      $('by').textContent = (dm ? new Date(+dm[1], +dm[2] - 1, +dm[3]).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) + ' · ' : '') + `${j.sessions.length} photobooth session${j.sessions.length === 1 ? '' : 's'}`;
+      document.title = (ev || 'Event') + ' album';
+      if (j.brand && !q.get('n')) $('brand').textContent = String(j.brand).slice(0, 12);
+      if (j.handle) $('foot').textContent = j.handle;
+      if (!j.sessions.length) { app.innerHTML = '<div class="wait"><h2>No photos yet</h2><p>Photos show up here as soon as the booth uploads them.</p></div>'; return; }
+      render();
+    } catch (e) {
+      app.innerHTML = `<div class="wait"><h2>We couldn't open this album</h2><p>${esc(e.message === 'Failed to fetch' ? 'Check your internet connection and try again.' : e.message)}</p></div>`;
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -70,7 +70,8 @@
   const app = $('app');
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   if (q.get('n')) $('brand').textContent = q.get('n').slice(0, 12);
-  if (!/^[a-z0-9]{10,20}$/.test(a) || !/^[\w-]{6,120}$/.test(b)) { app.innerHTML = '<div class="wait"><h2>This link looks incomplete</h2><p>Please check the link or message us.</p></div>'; return; }
+  const demo = q.has('demo'); // album.html?demo shows sample photos, to show clients what they get
+  if (!demo && (!/^[a-z0-9]{10,20}$/.test(a) || !/^[\w-]{6,120}$/.test(b))) { app.innerHTML = '<div class="wait"><h2>This link looks incomplete</h2><p>Please check the link or message us.</p></div>'; return; }
 
   // The booth's Google Apps Script (fetch sends no Google cookies, so phones with several accounts work too)
   const api = `https://script.google.com/macros/s/${b}/exec`;
@@ -89,6 +90,7 @@
 
   async function fileOf(f) {
     if (cache[f.id]) return cache[f.id];
+    if (demo) { const r = await fetch('demo/' + f.id); const blob = await r.blob(); const file = new File([blob], f.id, { type: blob.type }); return (cache[f.id] = { file, url: URL.createObjectURL(file) }); }
     const j = await getJson({ a, f: f.id });
     if (!j.ok) throw new Error(j.error || 'Could not load');
     const bin = atob(j.data), u = new Uint8Array(bin.length);
@@ -108,7 +110,7 @@
       <div class="tabs">${tabs.map(x => `<button class="tab${x.key === tab ? ' on' : ''}" data-t="${x.key}">${x.label}</button>`).join('')}</div>
       ${dateTxt ? `<div class="note"><span>⏳</span><span><b>Save your favorites.</b> This album is available until <b>${esc(dateTxt)}</b>. After that the files are deleted.</span></div>` : ''}
       <div class="bar"><small>${items.length} ${esc(t.label.toLowerCase())}</small><button class="dl" id="dl">⬇ Download all</button></div>
-      <div class="grid">${items.map((x, i) => `<button class="cell" data-i="${i}"><img loading="lazy" alt="" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.f.id)}&sz=w500">${t.video ? '<span class="play">▶</span>' : ''}<span class="t">${esc(timeOf(x.s))}</span></button>`).join('')}</div>`;
+      <div class="grid">${items.map((x, i) => `<button class="cell" data-i="${i}"><img loading="lazy" alt="" src="${demo ? 'demo/' + encodeURIComponent(x.f.id) : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.f.id) + '&sz=w500'}">${t.video ? '<span class="play">▶</span>' : ''}<span class="t">${esc(timeOf(x.s))}</span></button>`).join('')}</div>`;
     app.querySelectorAll('.tab').forEach(x => x.onclick = () => { tab = x.dataset.t; render(); });
     app.querySelectorAll('.cell').forEach(c => {
       c.onclick = () => openView(+c.dataset.i);
@@ -179,7 +181,10 @@
 
   (async () => {
     try {
-      const j = await getJson({ a, list: 1 });
+      const j = demo ? {
+        ok: true, ev: "2026-12-28 Ana's 18th (sample)", brand: 'KLX', handle: '@KLXILIGAN', expires: '2027-01-27T00:00:00Z',
+        sessions: [1, 2, 3, 4, 5, 6].map(i => ({ s: `20261228-${String(17 + Math.floor(i / 2)).padStart(2, '0')}${i % 2 ? '15' : '45'}-demo000${i}`, files: [{ id: `strip-${i}.jpg`, name: '1-strip-color.jpg' }].concat(i <= 2 ? [{ id: `gif-${i}.gif`, name: '4-gif.gif' }] : []) })).reverse()
+      } : await getJson({ a, list: 1 });
       if (!j.ok) throw new Error(j.error || 'Not found');
       data = j;
       const ev = String(j.ev || '').replace(/^\d{4}-\d\d-\d\d\s*/, '');
